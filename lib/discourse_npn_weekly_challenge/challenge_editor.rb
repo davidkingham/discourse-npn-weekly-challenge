@@ -92,9 +92,7 @@ module DiscourseNpnWeeklyChallenge
         title = clean_title(params[:title], errors) if params.key?(:title)
 
         description = challenge.description
-        if params.key?(:description)
-          description = clean_description(params[:description], errors)
-        end
+        description = clean_description(params[:description], errors) if params.key?(:description)
 
         url = stored_url(challenge.slug)
         url = clean_url(params[:url], errors) if params.key?(:url)
@@ -208,7 +206,7 @@ module DiscourseNpnWeeklyChallenge
     end
 
     def clean_title(value, errors)
-      title = value.to_s.gsub(/[\s ]+/, " ").strip
+      title = value.to_s.gsub(/[\s\u00A0]+/, " ").strip
       if title.blank?
         errors << error(:title_blank)
         return nil
@@ -257,10 +255,7 @@ module DiscourseNpnWeeklyChallenge
     end
 
     def check_date_is_free(date, own_slug, errors)
-      taken =
-        Registry.all.find do |other|
-          other.slug != own_slug && start_date_of(other) == date
-        end
+      taken = Registry.all.find { |other| other.slug != own_slug && start_date_of(other) == date }
       errors << error(:date_taken, title: taken.title) if taken
     end
 
@@ -277,7 +272,16 @@ module DiscourseNpnWeeklyChallenge
       slug
     end
 
-    def build_record(id:, title:, slug:, description:, url:, date: nil, starts_at: nil, ends_at: nil)
+    def build_record(
+      id:,
+      title:,
+      slug:,
+      description:,
+      url:,
+      date: nil,
+      starts_at: nil,
+      ends_at: nil
+    )
       if date
         starts_at = ChallengeTime.start_of_day(date)
         ends_at = ChallengeTime.default_end(starts_at)
