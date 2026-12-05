@@ -27,6 +27,10 @@ plugins:
     client: false
     secret: true
 
+  npn_weekly_challenge_default_url:
+    default: "https://www.naturephotographers.network/weekly-challenge/"
+    client: false
+
   npn_weekly_challenge_registry_json:
     default: "[]"
     textarea: true

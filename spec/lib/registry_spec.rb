@@ -122,6 +122,40 @@ describe DiscourseNpnWeeklyChallenge::Registry do
       )
     end
 
+    it "gives a stored challenge with no url the default url, and leaves the others alone" do
+      SiteSetting.npn_weekly_challenge_default_url = "https://example.com/weekly-challenge/"
+      allow(described_class).to receive(:seed_challenges).and_return(
+        [challenge(slug: "seed-week", starts_at: "2026-01-01T00:00:00Z")],
+      )
+      allow(DiscourseNpnWeeklyChallenge::ChallengeStore).to receive(:all).and_return(
+        [
+          { "title" => "Bare", "slug" => "bare-week", "starts_at" => "2026-03-01T00:00:00Z" },
+          {
+            "title" => "Own",
+            "slug" => "own-week",
+            "starts_at" => "2026-02-01T00:00:00Z",
+            "url" => "https://example.com/own/",
+          },
+        ],
+      )
+
+      urls = described_class.all.to_h { |c| [c.slug, c.url] }
+      expect(urls).to eq(
+        "bare-week" => "https://example.com/weekly-challenge/",
+        "own-week" => "https://example.com/own/",
+        "seed-week" => nil,
+      )
+    end
+
+    it "serves no url for a stored challenge when the default is blank" do
+      SiteSetting.npn_weekly_challenge_default_url = ""
+      allow(DiscourseNpnWeeklyChallenge::ChallengeStore).to receive(:all).and_return(
+        [{ "title" => "Bare", "slug" => "bare-week", "starts_at" => "2026-03-01T00:00:00Z" }],
+      )
+
+      expect(described_class.all.first.url).to be_nil
+    end
+
     it "combines all three sources, newest first" do
       allow(described_class).to receive(:seed_challenges).and_return(
         [challenge(slug: "seed-week", starts_at: "2026-01-01T00:00:00Z")],
