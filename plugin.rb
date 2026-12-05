@@ -17,17 +17,22 @@ end
 
 require_relative "lib/discourse_npn_weekly_challenge/engine"
 
+add_admin_route "npn_weekly_challenge.admin.title", "npn-weekly-challenge"
+
 after_initialize do
   require_relative "lib/discourse_npn_weekly_challenge/challenge"
   require_relative "lib/discourse_npn_weekly_challenge/challenge_time"
   require_relative "lib/discourse_npn_weekly_challenge/challenge_store"
   require_relative "lib/discourse_npn_weekly_challenge/registry"
   require_relative "lib/discourse_npn_weekly_challenge/wordpress_sync"
+  require_relative "lib/discourse_npn_weekly_challenge/challenge_editor"
   require_relative "lib/discourse_npn_weekly_challenge/topic_finder"
   require_relative "lib/discourse_npn_weekly_challenge/topic_publisher"
   require_relative "lib/discourse_npn_weekly_challenge/topic_query_extension"
   require_relative "app/serializers/discourse_npn_weekly_challenge/challenge_serializer"
+  require_relative "app/serializers/discourse_npn_weekly_challenge/admin_challenge_serializer"
   require_relative "app/controllers/discourse_npn_weekly_challenge/challenges_controller"
+  require_relative "app/controllers/discourse_npn_weekly_challenge/admin/challenges_controller"
   require_relative "app/jobs/scheduled/npn_weekly_challenge_sync"
   require_relative "app/jobs/scheduled/npn_weekly_challenge_publish"
 

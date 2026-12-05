@@ -78,4 +78,41 @@ describe DiscourseNpnWeeklyChallenge::ChallengeStore do
       expect(described_class.all).to eq([])
     end
   end
+
+  describe ".write" do
+    it "replaces the row with the old slug, so a rename leaves nothing behind" do
+      described_class.write(nil, record("week-1", title: "Old"))
+      described_class.write("week-1", record("week-1-renamed", title: "New"))
+
+      expect(described_class.all.map { |r| r["slug"] }).to eq(["week-1-renamed"])
+    end
+
+    it "appends a record that has no row yet" do
+      described_class.write(nil, record("week-1"))
+      described_class.write("only-in-the-seed", record("only-in-the-seed"))
+
+      expect(described_class.all.map { |r| r["slug"] }).to eq(%w[week-1 only-in-the-seed])
+    end
+  end
+
+  describe ".delete" do
+    it "removes the row and reports it" do
+      described_class.write(nil, record("week-1"))
+
+      expect(described_class.delete("week-1")).to eq(true)
+      expect(described_class.all).to eq([])
+    end
+
+    it "reports false when there is no such row" do
+      expect(described_class.delete("nope")).to eq(false)
+    end
+  end
+
+  describe ".next_id!" do
+    it "counts on from the highest id in use and never goes back" do
+      expect(described_class.next_id!(21_816)).to eq(21_817)
+      expect(described_class.next_id!(21_816)).to eq(21_818)
+      expect(described_class.next_id!(30_000)).to eq(30_001)
+    end
+  end
 end

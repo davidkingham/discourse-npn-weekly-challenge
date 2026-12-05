@@ -5,8 +5,10 @@ module DiscourseNpnWeeklyChallenge
   #
   #   1. the shipped seed (config/weekly_challenge_seed.json) — the historical
   #      baseline backfilled from the "Past and future challenges" topic;
-  #   2. the WordPress sync store (ChallengeStore) — challenges discovered since
-  #      the seed was generated, refreshed by the scheduled job;
+  #   2. the store (ChallengeStore) — every challenge since the seed was
+  #      generated: the ones the WordPress sync copied in while it ran, and the
+  #      ones added or edited on the forum (ChallengeEditor). A stored challenge
+  #      with no url of its own gets npn_weekly_challenge_default_url;
   #   3. the manual npn_weekly_challenge_registry_json setting — an override/
   #      escape hatch for corrections and one-offs.
   #
@@ -30,12 +32,18 @@ module DiscourseNpnWeeklyChallenge
     def all
       manual_raw = SiteSetting.npn_weekly_challenge_registry_json.to_s
       store_records = ChallengeStore.all
-      key = [manual_raw, store_records]
+      default_url = SiteSetting.npn_weekly_challenge_default_url.to_s.strip
+      key = [manual_raw, store_records, default_url]
 
       cached = @cache
       return cached[1] if cached && cached[0] == key
 
-      result = merge(seed_challenges, build(store_records), manual_challenges(manual_raw))
+      result =
+        merge(
+          seed_challenges,
+          build(with_default_url(store_records, default_url)),
+          manual_challenges(manual_raw),
+        )
       @cache = [key, result]
       result
     end
@@ -84,6 +92,20 @@ module DiscourseNpnWeeklyChallenge
     # The [start, end) window used for legacy tag+date matching.
     def window_for(challenge)
       [challenge.starts_at, challenge.window_end(next_challenge(challenge)&.starts_at)]
+    end
+
+    # Stored challenges without a url of their own point at the default (the
+    # site's Weekly Challenge page). The sync only ever recorded a url once a
+    # challenge was live in WordPress, so with the sync off every scheduled and
+    # forum-made challenge would otherwise have none. Applied on read, never
+    # written back, so changing the setting changes them all.
+    def with_default_url(records, default_url)
+      return records if default_url.blank? || !records.is_a?(Array)
+
+      records.map do |record|
+        next record unless record.is_a?(Hash) && record["url"].blank?
+        record.merge("url" => default_url)
+      end
     end
 
     # The shipped historical baseline, parsed once per process.

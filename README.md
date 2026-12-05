@@ -43,10 +43,11 @@ topics. The one thing it writes is the weekly announcement topic, and only when
 | `npn_weekly_challenges_enabled` | off | Master switch; all routes 404 when off |
 | `npn_weekly_challenge_tag_name` | `weekly-challenge` | Tag(s) identifying legacy challenge topics (topics with any of them match) |
 | `npn_weekly_challenge_category_ids` | _(blank)_ | Optional category allowlist; blank = all categories |
-| `npn_weekly_challenge_wordpress_api_url` | _(blank)_ | WordPress Weekly Challenge REST endpoint; blank disables the sync |
-| `npn_weekly_challenge_wordpress_username` | _(blank)_ | WordPress user the sync authenticates as; needed to see scheduled challenges |
-| `npn_weekly_challenge_wordpress_app_password` | _(blank)_ | Application password for that user; only ever sent over HTTPS |
-| `npn_weekly_challenge_registry_json` | `[]` | Manual overrides merged on top of the seed and sync (see below) |
+| `npn_weekly_challenge_default_url` | the site's Weekly Challenge page | Link for a stored challenge that has none of its own; blank = no link |
+| `npn_weekly_challenge_wordpress_api_url` | _(blank)_ | Legacy WordPress sync endpoint. Leave blank: challenges are added on the forum now |
+| `npn_weekly_challenge_wordpress_username` | _(blank)_ | Legacy: WordPress user the sync authenticated as |
+| `npn_weekly_challenge_wordpress_app_password` | _(blank)_ | Legacy: application password for that user |
+| `npn_weekly_challenge_registry_json` | `[]` | Escape hatch: manual overrides merged on top of everything else (see below) |
 | `npn_weekly_challenge_page_size` | 30 | Entries per page on a challenge page |
 | `npn_weekly_challenge_auto_topic_enabled` | off | Auto-create and pin the weekly challenge topic (see below) |
 | `npn_weekly_challenge_auto_topic_category` | _(blank)_ | Category the topic is created in; required |
@@ -66,13 +67,23 @@ wins on a conflict):
    and future challenges" topic. Regenerate it with `scripts/generate_seed.rb`
    (see that file's header). This is the source of truth for everything that
    predates the WordPress feed.
-2. **WordPress sync** — `DiscourseNpnWeeklyChallenge::ChallengeStore`, a durable
-   `PluginStore` the daily job fills from WordPress (see below). The WordPress
-   feed only exposes a rolling window of recent challenges, so the sync
-   accumulates them: once a challenge is stored it stays in the archive even
-   after WordPress drops it.
+2. **The store** — `DiscourseNpnWeeklyChallenge::ChallengeStore`, a durable
+   `PluginStore` row holding every challenge since the seed. It was filled by
+   the WordPress sync while the site ran on WordPress (through challenge
+   number 1300, July 25 2027). New challenges are added to it on the forum
+   itself (see [Adding and editing challenges](#adding-and-editing-challenges)).
+   **The forum is the only owner of the list.** Nothing reads it from anywhere
+   else, and the store does not depend on the sync: with
+   `npn_weekly_challenge_wordpress_api_url` blank the daily job does nothing and
+   every stored challenge stays.
 3. **Manual override** — the `npn_weekly_challenge_registry_json` setting, a JSON
-   array for corrections and one-offs that wins over the other two.
+   array that wins over the other two. An escape hatch only; a challenge listed
+   there can't be edited on the admin page.
+
+A stored challenge with no `url` of its own is served with
+`npn_weekly_challenge_default_url` (the site's Weekly Challenge page). The
+default is applied when the list is read and never written into the store, so
+changing the setting changes them all.
 
 Any layer that can't be read (missing seed, corrupt store, malformed JSON)
 degrades to "contributes nothing", logs a warning, and never errors the site.
@@ -83,7 +94,50 @@ never links forward to them — until the week actually begins. They are listed,
 unlinked, on `/weekly-challenges/upcoming` (`Registry.upcoming`, the exact
 complement of the archive's published filter).
 
-### WordPress sync
+### Adding and editing challenges
+
+**Admin → Plugins → NPN Weekly Challenge** (`/admin/plugins/npn-weekly-challenge`)
+lists this week's challenge, the schedule and the last few weeks, with **Add a
+challenge**, **Edit** and **Remove**. You enter three things: a title, the
+Sunday it starts, and a description. The rest is worked out
+(`DiscourseNpnWeeklyChallenge::ChallengeEditor`):
+
+| Field | How a new challenge gets it |
+| --- | --- |
+| id (`wordpress_challenge_id`) | The highest id ever used, plus one. The ids up to 21816 are the original WordPress post ids; entry topics store the id, so an id is never changed or reused, even after a challenge is removed. |
+| `slug` | `<start date>-<title>`, e.g. `2027-08-01-quiet-water`. |
+| `starts_at` / `ends_at` | Midnight Pacific on the Sunday, and one week later. |
+| `url` | None of its own; it is served with `npn_weekly_challenge_default_url`. |
+
+What can change afterwards:
+
+- **Not started yet:** anything. Renaming or moving it changes its slug; its id
+  stays. It can be removed.
+- **Started:** the title text and the description only. Its id, slug and dates
+  are fixed, because links, the announcement topic, the feed and the entry
+  matching all depend on them. It can't be removed. Editing it does not rewrite
+  the announcement topic that was already posted.
+
+A start date must be a Sunday, in the future, and not already taken.
+
+The same thing with an admin API key (this is how a script or an agent adds a
+batch):
+
+```
+GET    /admin/npn-weekly-challenge.json
+POST   /admin/npn-weekly-challenge/challenges.json         title, starts_on (YYYY-MM-DD), description
+PUT    /admin/npn-weekly-challenge/challenges/<slug>.json  any of title, starts_on, description, url
+DELETE /admin/npn-weekly-challenge/challenges/<slug>.json
+```
+
+A refused change answers `422` with the reasons in `errors`. On `PUT`, a field
+you leave out is left alone; a blank `description` or `url` clears it.
+
+### WordPress sync (legacy)
+
+This is how the list was filled while the site ran on WordPress. It is off when
+`npn_weekly_challenge_wordpress_api_url` is blank, which is how production runs
+now. The code stays so a WordPress-shaped source could be read again.
 
 When `npn_weekly_challenge_wordpress_api_url` points at the Weekly Challenge
 post type (e.g. `https://example.com/wp-json/wp/v2/weekly-challenge`), the
@@ -115,7 +169,7 @@ creates the week's announcement topic when a challenge starts, pins it in
 `npn_weekly_challenge_auto_topic_category`, and unpins the previous week's. The
 topic is rendered from the title/body templates; available placeholders are
 `%{title}`, `%{description}`, `%{date_range}`, `%{challenge_url}` (this forum's
-page for the challenge), `%{prompt_url}` (the WordPress prompt, may be blank)
+page for the challenge), `%{prompt_url}` (the challenge's link on the site, may be blank)
 and `%{slug}`. The weekly banner image is site-specific, so it isn't in the
 default body — append the `![…](upload://…)` line to the body setting once.
 
@@ -211,7 +265,9 @@ Each object in `npn_weekly_challenge_registry_json` (and each seed record) uses:
 - `slug` must be lowercase letters, digits, and hyphens — it becomes the URL,
   and it's the key layers merge on (use the seed's `YYYY-MM-DD-title` slug to
   override a specific week).
-- `wordpress_challenge_id` is the WordPress post id of the challenge. Omit it
+- `wordpress_challenge_id` is the challenge's id: the WordPress post id for
+  challenges that came from WordPress, and the next number on for ones added
+  on the forum. Omit it
   for old challenges that predate the submission plugin; those match by date
   only.
 - `starts_at` / `ends_at` are ISO 8601 timestamps; use UTC (`Z`).
