@@ -245,6 +245,30 @@ describe DiscourseNpnWeeklyChallenge::Registry do
       expect(described_class.current.slug).to eq("next-week")
     end
 
+    it "treats the running challenge as active" do
+      expect(described_class.active.slug).to eq("started")
+      expect(described_class.between_challenges?).to eq(false)
+    end
+
+    it "has no active challenge in an empty week between two" do
+      set_registry(
+        [
+          entry(slug: "before", starts_at: "2026-06-01T00:00:00Z", ends_at: "2026-06-08T00:00:00Z"),
+          entry(slug: "after", starts_at: "2026-06-15T00:00:00Z"),
+        ],
+      )
+
+      expect(described_class.current.slug).to eq("before")
+      expect(described_class.active).to be_nil
+      expect(described_class.between_challenges?).to eq(true)
+    end
+
+    it "keeps a challenge with no end date active" do
+      set_registry([entry(slug: "open", starts_at: "2026-06-01T00:00:00Z")])
+
+      expect(described_class.active.slug).to eq("open")
+    end
+
     it "returns an empty array when every challenge has started" do
       set_registry([entry(slug: "past", starts_at: "2026-06-01T00:00:00Z")])
 
