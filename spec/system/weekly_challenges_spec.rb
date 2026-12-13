@@ -97,7 +97,7 @@ describe "Weekly challenges" do
     weekly_challenges_page.visit_index
 
     expect(page).to have_css(".npn-weekly-challenges__break", text: "No challenge this week")
-    expect(weekly_challenges_page.current_badge_count).to eq(0)
+    expect(page).to have_no_css(".npn-weekly-challenges__current-badge")
   end
 
   describe "upcoming challenges page" do
