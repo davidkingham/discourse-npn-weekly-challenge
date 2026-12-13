@@ -85,10 +85,19 @@ describe "Weekly challenges" do
   end
 
   it "marks only the most recent challenge as current in the list" do
+    # Inside Quiet Geometry's week. After it ends the week has no challenge.
+    freeze_time Time.utc(2026, 6, 3)
     weekly_challenges_page.visit_index
 
     expect(weekly_challenges_page).to have_current_badge_on("Quiet Geometry")
     expect(weekly_challenges_page.current_badge_count).to eq(1)
+  end
+
+  it "says there is no challenge in a week after the latest one has ended" do
+    weekly_challenges_page.visit_index
+
+    expect(page).to have_css(".npn-weekly-challenges__break", text: "No challenge this week")
+    expect(weekly_challenges_page.current_badge_count).to eq(0)
   end
 
   describe "upcoming challenges page" do
