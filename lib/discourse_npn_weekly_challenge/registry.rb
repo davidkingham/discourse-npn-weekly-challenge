@@ -68,6 +68,22 @@ module DiscourseNpnWeeklyChallenge
       all.find { |challenge| challenge.starts_at <= now }
     end
 
+    # The challenge running right now: #current while its week lasts, nil in a
+    # week with no challenge (a holiday break), when the latest one has ended
+    # and the next has not started. A gap is just a week left empty in the
+    # list. A challenge with no end date runs until the next one starts.
+    def active
+      challenge = current
+      return nil if challenge.nil?
+      return nil if challenge.ends_at && challenge.ends_at <= Time.zone.now
+      challenge
+    end
+
+    # True in a week with no challenge. False before any challenge has started.
+    def between_challenges?
+      current.present? && active.nil?
+    end
+
     # The challenges whose window has not opened yet, soonest first. `all` is
     # newest first, so the future slice reverses into chronological order —
     # a schedule reads forwards, unlike the archive.

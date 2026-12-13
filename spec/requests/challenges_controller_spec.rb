@@ -60,9 +60,46 @@ describe DiscourseNpnWeeklyChallenge::ChallengesController do
     end
 
     it "flags the most recently started challenge as current" do
+      freeze_time Time.utc(2026, 6, 10)
       get "/weekly-challenges.json"
 
       expect(response.parsed_body["current_slug"]).to eq("2026-06-08-light-and-shadow")
+      expect(response.parsed_body["between_challenges"]).to eq(false)
+    end
+
+    context "in a week with no challenge" do
+      before do
+        freeze_time Time.utc(2026, 6, 17)
+        SiteSetting.npn_weekly_challenge_registry_json =
+          (
+            registry +
+              [
+                {
+                  wordpress_challenge_id: "125",
+                  title: "After the Break",
+                  slug: "2026-06-22-after-the-break",
+                  starts_at: "2026-06-22T07:00:00Z",
+                  ends_at: "2026-06-29T07:00:00Z",
+                },
+              ]
+          ).to_json
+        DiscourseNpnWeeklyChallenge::Registry.clear_cache
+      end
+
+      it "marks nothing current and says when the next one starts" do
+        get "/weekly-challenges.json"
+
+        body = response.parsed_body
+        expect(body["current_slug"]).to be_nil
+        expect(body["between_challenges"]).to eq(true)
+        expect(body["next_starts_at"]).to eq("2026-06-22T07:00:00.000Z")
+        expect(body["challenges"].map { |c| c["slug"] }).to include("2026-06-08-light-and-shadow")
+      end
+
+      it "sends /weekly-challenges/current to the archive" do
+        get "/weekly-challenges/current"
+        expect(response).to redirect_to("/weekly-challenges")
+      end
     end
 
     it "returns an empty list for an invalid registry" do
@@ -81,6 +118,8 @@ describe DiscourseNpnWeeklyChallenge::ChallengesController do
   end
 
   describe "#current" do
+    before { freeze_time Time.utc(2026, 6, 10) }
+
     it "redirects to the most recently started challenge" do
       get "/weekly-challenges/current"
 

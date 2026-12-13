@@ -4,6 +4,16 @@ import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 import challengeDateRange from "../../lib/challenge-date-range";
 
+// "Sunday, January 3" in the challenge's own timezone.
+function breakNextDate(startsAt) {
+  return new Date(startsAt).toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "America/Los_Angeles",
+  });
+}
+
 export default <template>
   <section class="npn-weekly-challenges">
     <header class="npn-weekly-challenges__header">
@@ -21,6 +31,24 @@ export default <template>
         {{dIcon "chevron-right"}}
       </LinkTo>
     </header>
+
+    {{#if @controller.model.between_challenges}}
+      <div class="npn-weekly-challenges__break">
+        <h2 class="npn-weekly-challenges__break-title">
+          {{i18n "npn_weekly_challenge.break.title"}}
+        </h2>
+        <p class="npn-weekly-challenges__break-text">
+          {{#if @controller.model.next_starts_at}}
+            {{i18n
+              "npn_weekly_challenge.break.next"
+              date=(breakNextDate @controller.model.next_starts_at)
+            }}
+          {{else}}
+            {{i18n "npn_weekly_challenge.break.text"}}
+          {{/if}}
+        </p>
+      </div>
+    {{/if}}
 
     {{#if @controller.model.challenges.length}}
       <ul class="npn-weekly-challenges__list">

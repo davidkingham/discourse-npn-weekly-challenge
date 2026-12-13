@@ -21,9 +21,14 @@ module DiscourseNpnWeeklyChallenge
         format.html { render html: nil, layout: true }
         format.json do
           challenges = Registry.all.select { |challenge| published?(challenge) }
+          between = Registry.between_challenges?
           render json: {
                    challenges: serialize_data(challenges, ChallengeSerializer),
-                   current_slug: Registry.current&.slug,
+                   # nil in a week with no challenge, so nothing is marked current.
+                   current_slug: Registry.active&.slug,
+                   between_challenges: between,
+                   # When the break ends, so the page can say so.
+                   next_starts_at: (Registry.upcoming.first&.starts_at if between),
                  }
         end
       end
@@ -54,7 +59,8 @@ module DiscourseNpnWeeklyChallenge
       # CDN pins this redirect to one week's challenge.
       response.headers["Cache-Control"] = "no-store"
 
-      challenge = Registry.current
+      # In a week with no challenge this lands on the archive, which says so.
+      challenge = Registry.active
       return redirect_to(path("/weekly-challenges")) if challenge.nil?
 
       redirect_to path("/weekly-challenges/#{challenge.slug}")
