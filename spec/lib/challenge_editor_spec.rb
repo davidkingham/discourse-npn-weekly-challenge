@@ -100,6 +100,14 @@ describe DiscourseNpnWeeklyChallenge::ChallengeEditor do
       expect(again.challenge.wordpress_challenge_id).to eq("21818")
     end
 
+    it "takes an optional last day" do
+      result =
+        described_class.create(title: "Holiday", starts_on: "2027-08-01", last_day: "2027-08-14")
+
+      expect(result).to be_success
+      expect(result.challenge.ends_at).to eq_time(Time.utc(2027, 8, 15, 7))
+    end
+
     it "refuses a start date that is not a Sunday" do
       result = described_class.create(title: "Quiet Water", starts_on: "2027-08-03")
 
@@ -188,6 +196,62 @@ describe DiscourseNpnWeeklyChallenge::ChallengeEditor do
       expect(challenge.wordpress_challenge_id).to eq("21815")
       expect(challenge.starts_at).to eq_time(Time.utc(2027, 7, 18, 7))
       expect(challenge.url).to eq("https://example.com/weekly-challenge/1299-the-mood-of-water/")
+    end
+
+    it "keeps a started challenge open over a break with a later last day" do
+      described_class.destroy("2027-07-25-a-personal-response")
+
+      result = described_class.update("2027-07-18-the-mood-of-water", last_day: "2027-07-31")
+
+      expect(result).to be_success
+      expect(result.challenge.slug).to eq("2027-07-18-the-mood-of-water")
+      expect(result.challenge.starts_at).to eq_time(Time.utc(2027, 7, 18, 7))
+      expect(result.challenge.ends_at).to eq_time(Time.utc(2027, 8, 1, 7))
+
+      freeze_time Time.utc(2027, 7, 28, 12)
+      registry.clear_cache
+      expect(registry.active&.slug).to eq("2027-07-18-the-mood-of-water")
+    end
+
+    it "reopens a challenge that ended, for a break week, up to the next one" do
+      described_class.destroy("2027-07-25-a-personal-response")
+      described_class.create(title: "After the Break", starts_on: "2027-08-08")
+      freeze_time Time.utc(2027, 7, 27, 12)
+      registry.clear_cache
+      expect(registry.active).to be_nil
+
+      result = described_class.update("2027-07-18-the-mood-of-water", last_day: "2027-08-07")
+
+      expect(result).to be_success
+      expect(result.challenge.ends_at).to eq_time(Time.utc(2027, 8, 8, 7))
+      expect(registry.active&.slug).to eq("2027-07-18-the-mood-of-water")
+    end
+
+    it "refuses a last day that runs into the next challenge" do
+      result = described_class.update("2027-07-18-the-mood-of-water", last_day: "2027-07-28")
+
+      expect(result).not_to be_success
+      expect(result.errors.first).to include("A Personal Response")
+      expect(store.find("2027-07-18-the-mood-of-water")["ends_at"]).to eq("2027-07-25T07:00:00Z")
+    end
+
+    it "refuses a last day that has passed or comes before the start" do
+      past = described_class.update("2027-07-18-the-mood-of-water", last_day: "2027-07-19")
+      early = described_class.update("2027-07-25-a-personal-response", last_day: "2027-07-20")
+
+      expect(past.errors).to contain_exactly(
+        I18n.t("npn_weekly_challenge.editor.errors.last_day_in_past"),
+      )
+      expect(early.errors).to contain_exactly(
+        I18n.t("npn_weekly_challenge.editor.errors.last_day_before_start"),
+      )
+    end
+
+    it "leaves the end alone when the last day is sent unchanged" do
+      result = described_class.update("2027-07-18-the-mood-of-water", last_day: "2027-07-24")
+
+      expect(result).to be_success
+      expect(result.challenge.ends_at).to eq_time(Time.utc(2027, 7, 25, 7))
     end
 
     it "refuses to move a challenge that has started" do

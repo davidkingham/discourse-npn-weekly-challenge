@@ -15,15 +15,20 @@ module DiscourseNpnWeeklyChallenge
   #             topics store that id, so an id is never changed or reused.
   #   * slug  — "<start date>-<title>", the same rule the sync and the seed use.
   #   * start — midnight Pacific on the start date (ChallengeTime).
-  #   * end   — one week later.
+  #   * end   — one week later, unless a last day is given (a holiday break
+  #             can keep a challenge open longer). The last day is inclusive:
+  #             the challenge closes at midnight Pacific at the end of it.
   #   * url   — left blank; Registry fills in npn_weekly_challenge_default_url.
   #
   # Rules that protect what already exists:
   #
-  #   * A challenge that has started keeps its id, slug and dates. Its slug is
-  #     in links, in the announcement topic's custom field and in the feed, and
-  #     its dates decide which legacy topics count as entries. Only its title
-  #     text, description and url can change.
+  #   * A challenge that has started keeps its id, slug and start date. Its
+  #     slug is in links, in the announcement topic's custom field and in the
+  #     feed, and its dates decide which legacy topics count as entries. Its
+  #     title text, description and url can change, and so can its last day
+  #     while that is still today or later (so a challenge can be kept open
+  #     over a break, but a finished week's history can't be rewritten).
+  #   * A last day can't run into the next challenge's first day.
   #   * A challenge that has not started can be changed freely or removed.
   #   * A challenge that the manual npn_weekly_challenge_registry_json setting
   #     overrides can't be edited here: the setting would win and the edit would
@@ -45,7 +50,8 @@ module DiscourseNpnWeeklyChallenge
 
     module_function
 
-    # params: { title:, starts_on:, description:, url: } (url optional).
+    # params: { title:, starts_on:, description:, url:, last_day: } (url and
+    # last_day optional).
     def create(params)
       params = normalize_params(params)
 
@@ -56,6 +62,10 @@ module DiscourseNpnWeeklyChallenge
         description = clean_description(params[:description], errors)
         url = clean_url(params[:url], errors)
         check_date_is_free(date, nil, errors) if date
+        ends_at = nil
+        if date && params[:last_day].present?
+          ends_at = clean_last_day(params[:last_day], date, nil, errors)
+        end
         slug = build_slug(date, title, nil, errors) if date && title
         next failure(errors) if errors.any?
 
@@ -65,6 +75,7 @@ module DiscourseNpnWeeklyChallenge
             title: title,
             slug: slug,
             date: date,
+            ends_at: ends_at,
             description: description,
             url: url,
           )
@@ -75,8 +86,9 @@ module DiscourseNpnWeeklyChallenge
       unexpected(e)
     end
 
-    # params: any of { title:, starts_on:, description:, url: }. A key that is
-    # absent leaves that field alone; a blank description or url clears it.
+    # params: any of { title:, starts_on:, description:, url:, last_day: }. A
+    # key that is absent leaves that field alone; a blank description or url
+    # clears it, and a blank last_day goes back to the one-week default.
     def update(slug, params)
       params = normalize_params(params)
 
@@ -113,6 +125,19 @@ module DiscourseNpnWeeklyChallenge
           end
         end
 
+        # The last day, when it is sent and differs from the stored one. nil
+        # keeps the stored end (or, with a new start date, the default week).
+        ends_at = nil
+        if params.key?(:last_day) && date
+          requested = params[:last_day].to_s.strip
+          if requested.blank?
+            ends_at = ChallengeTime.default_end(ChallengeTime.start_of_day(date)) if date ==
+              current_date && !started
+          elsif ChallengeTime.to_date(requested) != last_day_of(challenge) || date != current_date
+            ends_at = clean_last_day(requested, date, challenge.slug, errors)
+          end
+        end
+
         new_slug = challenge.slug
         if !started && date && title && (date != current_date || title != challenge.title)
           new_slug = build_slug(date, title, challenge.slug, errors)
@@ -128,7 +153,7 @@ module DiscourseNpnWeeklyChallenge
               title: title,
               slug: new_slug,
               starts_at: challenge.starts_at,
-              ends_at: challenge.ends_at,
+              ends_at: ends_at || challenge.ends_at,
               description: description,
               url: url,
             )
@@ -138,6 +163,7 @@ module DiscourseNpnWeeklyChallenge
               title: title,
               slug: new_slug,
               date: date,
+              ends_at: ends_at,
               description: description,
               url: url,
             )
@@ -174,7 +200,9 @@ module DiscourseNpnWeeklyChallenge
 
     def normalize_params(params)
       hash = params.respond_to?(:to_unsafe_h) ? params.to_unsafe_h : params.to_h
-      hash.transform_keys { |key| key.to_s.to_sym }.slice(:title, :starts_on, :description, :url)
+      hash
+        .transform_keys { |key| key.to_s.to_sym }
+        .slice(:title, :starts_on, :description, :url, :last_day)
     end
 
     def saved(slug)
@@ -203,6 +231,42 @@ module DiscourseNpnWeeklyChallenge
 
     def start_date_of(challenge)
       challenge.starts_at.in_time_zone(ChallengeTime.zone).to_date
+    end
+
+    # The last day the challenge is open, in its own timezone: the day before
+    # its exclusive end.
+    def last_day_of(challenge)
+      challenge.ends_at&.in_time_zone(ChallengeTime.zone)&.to_date&.-(1)
+    end
+
+    # The exclusive end for a last day: midnight Pacific after it. The day must
+    # be on or after the start, still to come (or today), and before the next
+    # challenge's first day.
+    def clean_last_day(value, start_date, own_slug, errors)
+      day = ChallengeTime.to_date(value)
+      if day.nil?
+        errors << error(:last_day_invalid)
+        return nil
+      end
+      if day < start_date
+        errors << error(:last_day_before_start)
+        return nil
+      end
+      ends_at = ChallengeTime.start_of_day(day + 1)
+      if ends_at <= Time.zone.now
+        errors << error(:last_day_in_past)
+        return nil
+      end
+      following =
+        Registry
+          .all
+          .select { |other| other.slug != own_slug && start_date_of(other) > start_date }
+          .min_by(&:starts_at)
+      if following && following.starts_at < ends_at
+        errors << error(:last_day_overlaps, title: following.title)
+        return nil
+      end
+      ends_at
     end
 
     def clean_title(value, errors)
@@ -284,7 +348,7 @@ module DiscourseNpnWeeklyChallenge
     )
       if date
         starts_at = ChallengeTime.start_of_day(date)
-        ends_at = ChallengeTime.default_end(starts_at)
+        ends_at ||= ChallengeTime.default_end(starts_at)
       end
 
       {
