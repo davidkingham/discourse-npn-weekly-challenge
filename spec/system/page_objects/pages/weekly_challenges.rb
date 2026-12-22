@@ -71,6 +71,12 @@ module PageObjects
         page.has_no_css?(".npn-challenge-selector")
       end
 
+      def has_no_sideways_scroll?
+        page.evaluate_script(
+          "document.documentElement.scrollWidth <= document.documentElement.clientWidth",
+        )
+      end
+
       def open_challenge(title)
         page.find(".npn-weekly-challenges__link", text: title).click
         self
