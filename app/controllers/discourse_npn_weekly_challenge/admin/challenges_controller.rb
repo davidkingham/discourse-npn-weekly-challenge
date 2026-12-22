@@ -7,7 +7,8 @@ module DiscourseNpnWeeklyChallenge
     # also makes it usable with an admin API key:
     #
     #   POST   /admin/npn-weekly-challenge/challenges.json
-    #          title, starts_on (YYYY-MM-DD, a Sunday), description
+    #          title, starts_on (YYYY-MM-DD, a Sunday), description,
+    #          last_day (YYYY-MM-DD, optional; the default is a one-week run)
     #   PUT    /admin/npn-weekly-challenge/challenges/:slug.json
     #   DELETE /admin/npn-weekly-challenge/challenges/:slug.json
     #   GET    /admin/npn-weekly-challenge.json
@@ -49,7 +50,7 @@ module DiscourseNpnWeeklyChallenge
       # Only the keys actually sent, so an update can tell "leave it alone"
       # (absent) from "clear it" (present and blank).
       def challenge_params
-        params.permit(:title, :starts_on, :description, :url).to_h
+        params.permit(:title, :starts_on, :description, :url, :last_day).to_h
       end
 
       def respond_with_result(result)

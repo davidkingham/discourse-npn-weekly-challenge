@@ -15,7 +15,8 @@ const BASE = "/admin/npn-weekly-challenge";
 // The forum's own editor for the challenge list: the scheduled challenges with
 // Add / Edit / Remove, plus this week's and the last few for corrections. All
 // the rules (Sunday starts, ids, what a started challenge may change) are the
-// server's; this only collects a title, a date and a description.
+// server's; this only collects a title, a start date, a last day and a
+// description.
 export default class NpnChallengeAdmin extends Component {
   @service dialog;
 
@@ -28,6 +29,7 @@ export default class NpnChallengeAdmin extends Component {
   @tracked editingTitle = "";
   @tracked title = "";
   @tracked startsOn = "";
+  @tracked lastDay = "";
   @tracked description = "";
   @tracked saving = false;
 
@@ -70,6 +72,7 @@ export default class NpnChallengeAdmin extends Component {
     this.editingTitle = "";
     this.title = "";
     this.startsOn = "";
+    this.lastDay = "";
     this.description = "";
   }
 
@@ -80,6 +83,7 @@ export default class NpnChallengeAdmin extends Component {
     this.editingTitle = challenge.title;
     this.title = challenge.title;
     this.startsOn = challenge.starts_on;
+    this.lastDay = challenge.last_day || "";
     this.description = challenge.description || "";
   }
 
@@ -99,6 +103,11 @@ export default class NpnChallengeAdmin extends Component {
   }
 
   @action
+  setLastDay(event) {
+    this.lastDay = event.target.value;
+  }
+
+  @action
   setDescription(event) {
     this.description = event.target.value;
   }
@@ -112,7 +121,11 @@ export default class NpnChallengeAdmin extends Component {
 
     this.saving = true;
     try {
-      const data = { title: this.title, description: this.description };
+      const data = {
+        title: this.title,
+        description: this.description,
+        last_day: this.lastDay,
+      };
       // A started challenge's date is fixed, so don't send it at all.
       if (!this.editingStarted) {
         data.starts_on = this.startsOn;
@@ -195,6 +208,19 @@ export default class NpnChallengeAdmin extends Component {
               disabled={{this.editingStarted}}
               {{on "input" this.setStartsOn}}
             />
+          </label>
+
+          <label class="npn-challenge-admin__field">
+            <span>{{i18n "npn_weekly_challenge.admin.field_last_day"}}</span>
+            <input
+              type="date"
+              class="npn-challenge-admin__last-day-input"
+              value={{this.lastDay}}
+              {{on "input" this.setLastDay}}
+            />
+            <small class="npn-challenge-admin__hint">
+              {{i18n "npn_weekly_challenge.admin.last_day_hint"}}
+            </small>
           </label>
 
           <label class="npn-challenge-admin__field">
