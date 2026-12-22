@@ -163,6 +163,27 @@ describe "Weekly challenges" do
       expect(page).to have_current_path("/weekly-challenges/2026-06-01-quiet-geometry")
     end
 
+    it "keeps the page within the screen when a title is longer than it", mobile: true do
+      title = "A Very Long Challenge Title That Is Wider Than Any Phone Screen"
+      SiteSetting.npn_weekly_challenge_registry_json = [
+        {
+          title: title,
+          slug: "2026-06-01-long-title",
+          starts_at: "2026-06-01T00:00:00Z",
+          ends_at: "2026-06-08T00:00:00Z",
+        },
+      ].to_json
+
+      weekly_challenges_page.visit_tag("weekly-challenge")
+
+      expect(weekly_challenges_page).to have_challenge_selector
+      expect(weekly_challenges_page).to have_no_sideways_scroll
+
+      weekly_challenges_page.select_challenge(title)
+
+      expect(weekly_challenges_page).to have_challenge_title(title)
+    end
+
     it "does not show the selector on unrelated tag pages" do
       weekly_challenges_page.visit_tag("landscape")
 
