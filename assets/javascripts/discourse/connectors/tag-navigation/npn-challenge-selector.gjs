@@ -3,7 +3,7 @@ import { tracked } from "@glimmer/tracking";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
 import { ajax } from "discourse/lib/ajax";
-import DSelect from "discourse/ui-kit/d-select";
+import DNativeSelect from "discourse/ui-kit/d-native-select";
 import { i18n } from "discourse-i18n";
 import challengeDateRange from "../../lib/challenge-date-range";
 
@@ -64,7 +64,7 @@ export default class NpnChallengeSelector extends Component {
         <label class="npn-challenge-selector__label" for="npn-challenge-select">
           {{i18n "npn_weekly_challenge.challenge_selector.label"}}
         </label>
-        <DSelect
+        <DNativeSelect
           id="npn-challenge-select"
           class="npn-challenge-selector__select"
           @onChange={{this.selectChallenge}}
@@ -82,7 +82,7 @@ export default class NpnChallengeSelector extends Component {
               }}
             </select.Option>
           {{/each}}
-        </DSelect>
+        </DNativeSelect>
       </div>
     {{/if}}
   </template>
