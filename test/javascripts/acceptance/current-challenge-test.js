@@ -24,6 +24,7 @@ const WINTER_LIGHT = {
 };
 
 let list;
+let dropped;
 let requests;
 
 function topicList(tag) {
@@ -47,6 +48,7 @@ function setup(needs) {
 
   needs.hooks.beforeEach(() => {
     requests = 0;
+    dropped = false;
     list = {
       challenges: [SHOWCASE, WINTER_LIGHT],
       current_slug: SHOWCASE.slug,
@@ -74,8 +76,12 @@ function setup(needs) {
       );
     });
 
-    server.get("/weekly-challenges.json", () => {
+    server.get("/weekly-challenges.json", (request) => {
       requests++;
+      if (dropped) {
+        request.abort();
+        return new Promise(() => {});
+      }
       return list ? helper.response(list) : helper.response(500, {});
     });
 
@@ -154,6 +160,23 @@ acceptance("Current challenge | member who can post", function (needs) {
 
     assert.dom(".navigation-container").exists();
     assert.dom(".npn-current-challenge").doesNotExist();
+  });
+
+  test("the card and the menu are back after a dropped connection", async function (assert) {
+    dropped = true;
+
+    await visit("/tag/weekly-challenge/7");
+
+    assert.dom(".npn-current-challenge").doesNotExist("no empty space is left");
+    assert.dom(".npn-challenge-selector").doesNotExist();
+
+    dropped = false;
+    await visit("/tag/landscape/8");
+    await visit("/tag/weekly-challenge/7");
+
+    assert.dom(".npn-current-challenge__title").hasText("Year-End Showcase");
+    assert.dom(".npn-challenge-selector").exists();
+    assert.strictEqual(requests, 2);
   });
 
   test("other tags have no card", async function (assert) {
