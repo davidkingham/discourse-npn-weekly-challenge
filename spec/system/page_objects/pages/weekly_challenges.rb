@@ -77,6 +77,23 @@ module PageObjects
         )
       end
 
+      def has_current_challenge?(title)
+        page.has_css?(".npn-current-challenge__title", text: title)
+      end
+
+      def open_current_challenge
+        page.find(".npn-current-challenge__title").click
+        self
+      end
+
+      def has_last_day?(day)
+        page.has_css?(".npn-challenge-post__last-day", text: day)
+      end
+
+      def has_no_post_button?
+        page.has_no_css?(".npn-challenge-post__button")
+      end
+
       def open_challenge(title)
         page.find(".npn-weekly-challenges__link", text: title).click
         self

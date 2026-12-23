@@ -13,6 +13,9 @@ Weekly Challenges and view the entries submitted for each one.
 - `/weekly-challenges/:slug` — one challenge: title, date range, link to the
   original prompt, entry count, a paginated topic list, and previous/next
   challenge navigation.
+- The tag page of a Weekly Challenge tag — a card above the entries with the
+  current challenge, its last day and a **Post to the challenge** button. In a
+  week with no challenge it says when the next one starts.
 - `/weekly-challenges/announcements.rss` — RSS feed of the auto-published
   announcement topics only, built for external automations (the weekly
   announcement email). See [Announcements feed](#announcements-feed).
@@ -28,6 +31,16 @@ query (a topic matching both ways appears once):
    `starts_at <= created_at < window end`, where the window end is the next
    challenge's `starts_at` when one exists, otherwise the challenge's
    `ends_at`, otherwise `starts_at + 7 days`.
+
+The current challenge's own page has the same last day and button. The button
+opens the Weekly Challenge form of [discourse-npn-submissions]
+(`/submit?type=weekly_challenge`) and is only there for people who can post
+(that plugin's `currentUser.can_npn_submit`). The page of a challenge that has
+ended has no button, because a new entry would go to the current one.
+
+Days are the challenge's own days, in Pacific time, for everyone. In the JSON,
+`starts_on` and `last_day` are those plain dates, and `ends_at` is the moment it
+closes: midnight Pacific after the last day.
 
 All results go through Discourse's standard topic query security (secured
 categories, unlisted and deleted topics), so users only ever see topics they

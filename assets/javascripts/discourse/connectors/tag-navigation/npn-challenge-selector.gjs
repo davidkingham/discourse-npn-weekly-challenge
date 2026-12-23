@@ -2,28 +2,15 @@ import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
-import { ajax } from "discourse/lib/ajax";
 import DSelect from "discourse/ui-kit/d-select";
 import { i18n } from "discourse-i18n";
 import challengeDateRange from "../../lib/challenge-date-range";
+import challengeList from "../../lib/challenge-list";
+import isChallengeTagPage from "../../lib/challenge-tag-page";
 
 export default class NpnChallengeSelector extends Component {
-  // Only on the plain tag page (tag.show and its /l/ filter variants) — not
-  // tag intersections or category-scoped tag lists, which share this outlet.
   static shouldRender({ tag }, { siteSettings }, owner) {
-    if (!siteSettings.npn_weekly_challenges_enabled || !tag) {
-      return false;
-    }
-
-    const challengeTags = siteSettings.npn_weekly_challenge_tag_name
-      .split("|")
-      .map((name) => name.trim())
-      .filter(Boolean);
-
-    return (
-      challengeTags.includes(tag.name) &&
-      owner.lookup("service:router").currentRouteName?.startsWith("tag.show")
-    );
+    return isChallengeTagPage(tag, siteSettings, owner);
   }
 
   @service router;
@@ -38,7 +25,7 @@ export default class NpnChallengeSelector extends Component {
   async loadChallenges() {
     let challenges = [];
     try {
-      const result = await ajax("/weekly-challenges.json");
+      const result = await challengeList();
       challenges = (result?.challenges || []).filter(
         (challenge) => challenge?.slug && challenge?.title
       );

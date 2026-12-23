@@ -2,17 +2,8 @@ import { LinkTo } from "@ember/routing";
 import { eq } from "discourse/truth-helpers";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import NpnChallengeBreak from "../../components/npn-challenge-break";
 import challengeDateRange from "../../lib/challenge-date-range";
-
-// "Sunday, January 3" in the challenge's own timezone.
-function breakNextDate(startsAt) {
-  return new Date(startsAt).toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "America/Los_Angeles",
-  });
-}
 
 export default <template>
   <section class="npn-weekly-challenges">
@@ -33,21 +24,7 @@ export default <template>
     </header>
 
     {{#if @controller.model.between_challenges}}
-      <div class="npn-weekly-challenges__break">
-        <h2 class="npn-weekly-challenges__break-title">
-          {{i18n "npn_weekly_challenge.break.title"}}
-        </h2>
-        <p class="npn-weekly-challenges__break-text">
-          {{#if @controller.model.next_starts_at}}
-            {{i18n
-              "npn_weekly_challenge.break.next"
-              date=(breakNextDate @controller.model.next_starts_at)
-            }}
-          {{else}}
-            {{i18n "npn_weekly_challenge.break.text"}}
-          {{/if}}
-        </p>
-      </div>
+      <NpnChallengeBreak @nextStartsAt={{@controller.model.next_starts_at}} />
     {{/if}}
 
     {{#if @controller.model.challenges.length}}

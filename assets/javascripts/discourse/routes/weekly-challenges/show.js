@@ -12,6 +12,7 @@ export default class WeeklyChallengesShowRoute extends DiscourseRoute {
     return {
       slug: params.slug,
       challenge: result.challenge,
+      open: result.open,
       previousChallenge: result.previous_challenge,
       nextChallenge: result.next_challenge,
       entryCount: result.entry_count,

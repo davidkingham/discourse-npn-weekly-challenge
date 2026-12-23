@@ -125,6 +125,8 @@ module DiscourseNpnWeeklyChallenge
           render_json_dump(
             serialize_data(list, TopicListSerializer).merge(
               challenge: serialize_challenge(challenge),
+              # Only the challenge running right now takes new entries.
+              open: challenge == Registry.active,
               previous_challenge: serialize_challenge(Registry.previous_challenge(challenge)),
               next_challenge: serialize_challenge(published_next_challenge(challenge)),
               entry_count: TopicFinder.count(challenge, user: current_user),
