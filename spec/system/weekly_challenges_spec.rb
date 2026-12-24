@@ -145,6 +145,44 @@ describe "Weekly challenges" do
     end
   end
 
+  describe "the current challenge" do
+    # Inside Quiet Geometry's week.
+    before { freeze_time Time.utc(2026, 6, 3) }
+
+    it "is named above the entries on the tag page, with its last day" do
+      weekly_challenges_page.visit_tag("weekly-challenge")
+
+      expect(weekly_challenges_page).to have_current_challenge("Quiet Geometry")
+      expect(weekly_challenges_page).to have_last_day("Saturday, June 6")
+      # A guest can't post.
+      expect(weekly_challenges_page).to have_no_post_button
+
+      weekly_challenges_page.open_current_challenge
+
+      expect(weekly_challenges_page).to have_challenge_title("Quiet Geometry")
+      expect(weekly_challenges_page).to have_last_day("Saturday, June 6")
+      expect(weekly_challenges_page).to have_no_post_button
+    end
+
+    it "keeps the page within the screen when its title is longer than it", mobile: true do
+      title = "Supercalifragilisticexpialidociousandlongerthananyphonescreenmadetoday"
+      SiteSetting.npn_weekly_challenge_registry_json = [
+        {
+          title: title,
+          slug: "2026-06-01-long-title",
+          starts_at: "2026-06-01T07:00:00Z",
+          ends_at: "2026-06-08T07:00:00Z",
+        },
+      ].to_json
+
+      weekly_challenges_page.visit_tag("weekly-challenge")
+
+      expect(weekly_challenges_page).to have_current_challenge(title)
+      expect(weekly_challenges_page).to have_last_day("Sunday, June 7")
+      expect(weekly_challenges_page).to have_no_sideways_scroll
+    end
+  end
+
   describe "challenge selector on the tag page" do
     fab!(:other_tag) { Fabricate(:tag, name: "landscape") }
 
@@ -152,9 +190,9 @@ describe "Weekly challenges" do
       weekly_challenges_page.visit_tag("weekly-challenge")
 
       expect(weekly_challenges_page).to have_challenge_selector
-      # Date text depends on the browser timezone, so match title + dash only.
-      expect(weekly_challenges_page.challenge_selector_options).to match(
-        [a_string_matching(/\AQuiet Geometry – /), a_string_matching(/\AEmpty Week – /)],
+      # The challenge's own days, in Pacific time.
+      expect(weekly_challenges_page.challenge_selector_options).to eq(
+        ["Quiet Geometry – May 31, 2026 – Jun 6, 2026", "Empty Week – Mar 31, 2026 – Apr 6, 2026"],
       )
 
       weekly_challenges_page.select_challenge("Quiet Geometry")

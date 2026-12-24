@@ -59,6 +59,27 @@ describe DiscourseNpnWeeklyChallenge::ChallengesController do
       expect(challenges.first["url"]).to eq("https://example.com/weekly-challenge/light-and-shadow")
     end
 
+    it "gives the first and last day as plain dates in the challenge's own timezone" do
+      SiteSetting.npn_weekly_challenge_registry_json = [
+        {
+          title: "Year-End Showcase",
+          slug: "2026-12-13-year-end-showcase",
+          starts_at: "2026-12-13T08:00:00Z",
+          ends_at: "2027-01-03T08:00:00Z",
+        },
+        { title: "No End", slug: "2026-12-06-no-end", starts_at: "2026-12-06T08:00:00Z" },
+      ].to_json
+      DiscourseNpnWeeklyChallenge::Registry.clear_cache
+      freeze_time Time.utc(2026, 12, 23)
+
+      get "/weekly-challenges.json"
+
+      # It closes at midnight on January 3, so January 2 is the last day.
+      showcase, no_end = response.parsed_body["challenges"]
+      expect(showcase).to include("starts_on" => "2026-12-13", "last_day" => "2027-01-02")
+      expect(no_end).to include("starts_on" => "2026-12-06", "last_day" => nil)
+    end
+
     it "flags the most recently started challenge as current" do
       freeze_time Time.utc(2026, 6, 10)
       get "/weekly-challenges.json"
@@ -330,6 +351,21 @@ describe DiscourseNpnWeeklyChallenge::ChallengesController do
         field_topic.id,
         tagged_topic.id,
       )
+    end
+
+    it "is open only for the challenge that is running" do
+      freeze_time Time.utc(2026, 6, 14, 23, 59)
+      get "/weekly-challenges/2026-06-08-light-and-shadow.json"
+      expect(response.parsed_body["open"]).to eq(true)
+
+      get "/weekly-challenges/2026-06-01-quiet-geometry.json"
+      expect(response.parsed_body["open"]).to eq(false)
+    end
+
+    it "is not open once the latest challenge has ended and no other has started" do
+      freeze_time Time.utc(2026, 6, 15)
+      get "/weekly-challenges/2026-06-08-light-and-shadow.json"
+      expect(response.parsed_body["open"]).to eq(false)
     end
 
     it "sideloads poster users at the payload root" do

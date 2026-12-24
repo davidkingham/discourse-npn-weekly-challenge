@@ -4,6 +4,8 @@ en:
       title: "Weekly challenges"
       list_description: "Browse entries from past weekly challenges."
       current_badge: "Current challenge"
+      open_through: "Open through %{date}"
+      post: "Post to the challenge"
       break:
         title: "No challenge this week"
         text: "We're taking a break from the Weekly Challenge this week."

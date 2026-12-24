@@ -2,6 +2,7 @@ import { LinkTo } from "@ember/routing";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 import NpnChallengeEntries from "../../components/npn-challenge-entries";
+import NpnChallengePost from "../../components/npn-challenge-post";
 import challengeDateRange from "../../lib/challenge-date-range";
 
 export default <template>
@@ -47,6 +48,10 @@ export default <template>
             {{i18n "npn_weekly_challenge.view_prompt"}}
           </a>
         {{/if}}
+      {{/if}}
+
+      {{#if @controller.model.open}}
+        <NpnChallengePost @challenge={{@controller.model.challenge}} />
       {{/if}}
     </header>
 
